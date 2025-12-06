@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>库存管理系统</title>
+    <!-- Tailwind CSS 用于响应式设计 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- QR Code 生成库 -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+    <!-- Font Awesome 图标 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .animate-fade-in {
+                animation: fadeIn 0.5s ease-in-out;
+            }
+            .animate-slide-up {
+                animation: slideUp 0.3s ease-out;
+            }
+            .shadow-custom {
+                box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        /* 打印样式 */
+        @media print {
+            .no-print { display: none !important; }
+            body { print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans text-gray-800">
+    <!-- 登录页面 -->
+    <div id="login-page" class="flex flex-col items-center justify-center min-h-screen p-4 animate-fade-in">
+        <div class="w-full max-w-md bg-white rounded-xl shadow-custom p-6 md:p-8">
+            <div class="text-center mb-8">
+                <i class="fa-solid fa-boxes-stacked text-4xl text-blue-600 mb-4"></i>
+                <h1 class="text-2xl font-bold text-gray-800">库存管理系统</h1>
+                <p class="text-gray-500 mt-2">请输入密码登录</p>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">密码</label>
+                    <input type="password" id="login-password" 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                           placeholder="默认密码：123456">
+                </div>
+                <button id="login-btn" 
+                        class="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition duration-200 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-right-to-bracket"></i> 登录
+                </button>
+                <p id="login-error" class="text-red-500 text-sm text-center hidden">密码错误，请重试！</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主系统页面 -->
+    <div id="main-system" class="hidden animate-fade-in">
+        <!-- 顶部导航 -->
+        <header class="bg-white shadow-sm sticky top-0 z-50 no-print">
+            <div class="container mx-auto px-4 py-3 flex flex-col md:flex-row justify-between items-center">
+                <div class="flex items-center mb-3 md:mb-0">
+                    <i class="fa-solid fa-boxes-stacked text-2xl text-blue-600 mr-2"></i>
+                    <h1 class="text-xl font-bold">库存管理系统</h1>
+                </div>
+                <div class="flex gap-2 md:gap-4">
+                    <button id="logout-btn" class="px-3 py-1.5 text-sm bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition flex items-center gap-1">
+                        <i class="fa-solid fa-right-from-bracket"></i> 退出登录
+                    </button>
+                </div>
+            </div>
+            <!-- 功能导航 -->
+            <nav class="bg-blue-600 text-white">
+                <div class="container mx-auto px-4">
+                    <ul class="flex flex-wrap">
+                        <li><button class="nav-tab active px-4 py-3 block hover:bg-blue-700 transition" data-tab="inbound">
+                            <i class="fa-solid fa-arrow-down-wide-short mr-1"></i> 入库管理
+                        </button></li>
+                        <li><button class="nav-tab px-4 py-3 block hover:bg-blue-700 transition" data-tab="outbound">
+                            <i class="fa-solid fa-arrow-up-wide-short mr-1"></i> 出库管理
+                        </button></li>
+                        <li><button class="nav-tab px-4 py-3 block hover:bg-blue-700 transition" data-tab="database">
+                            <i class="fa-solid fa-database mr-1"></i> 数据库管理
+                        </button></li>
+                    </ul>
+                </div>
+            </nav>
+        </header>
+
+        <!-- 主要内容区域 -->
+        <main class="container mx-auto px-4 py-6">
+            <!-- 入库管理模块 -->
+            <div id="inbound-tab" class="tab-content active animate-slide-up">
+                <div class="bg-white rounded-xl shadow-custom p-4 md:p-6 mb-6">
+                    <h2 class="text-xl font-bold mb-4 flex items-center">
+                        <i class="fa-solid fa-arrow-down-wide-short text-blue-600 mr-2"></i> 入库管理
+                    </h2>
+                    
+                    <!-- 相机识别区域 -->
+                    <div class="mb-6 border rounded-lg p-4">
+                        <h3 class="font-semibold mb-3 flex items-center">
+                            <i class="fa-solid fa-camera text-green-600 mr-2"></i> 产品拍照识别
+                        </h3>
+                        <div class="flex flex-col md:flex-row gap-4">
+                            <div class="w-full md:w-1/2">
+                                <div id="camera-container" class="border rounded-lg overflow-hidden bg-gray-100 aspect-video flex items-center justify-center">
+                                    <video id="camera-preview" class="w-full h-full object-cover hidden"></video>
+                                    <canvas id="camera-canvas" class="hidden"></canvas>
+                                    <p id="camera-placeholder" class="text-gray-500">点击开启相机</p>
+                                </div>
+                                <div class="flex gap-2 mt-3">
+                                    <button id="start-camera" class="px-3 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 transition flex items-center gap-1">
+                                        <i class="fa-solid fa-camera"></i> 开启相机
+                                    </button>
+                                    <button id="capture-photo" class="px-3 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                                        <i class="fa-solid fa-camera-retro"></i> 拍照
+                                    </button>
+                                    <button id="stop-camera" class="px-3 py-1.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                                        <i class="fa-solid fa-stop"></i> 关闭相机
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="w-full md:w-1/2">
+                                <div id="photo-preview" class="border rounded-lg overflow-hidden bg-gray-100 aspect-video flex items-center justify-center">
+                                    <p class="text-gray-500">拍照后预览区域</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 产品信息录入 -->
+                    <div class="mb-6">
+                        <h3 class="font-semibold mb-3 flex items-center">
+                            <i class="fa-solid fa-pen-to-square text-purple-600 mr-2"></i> 产品信息录入
+                        </h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">流水号（自动生成）</label>
+                                <input type="text" id="inbound-serial" class="w-full px-3 py-2 border border-gray-300 rounded-lg" readonly>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">产品名称</label>
+                                <input type="text" id="inbound-name" class="w-full px-3 py-2 border border-gray-300 rounded-lg" placeholder="请输入产品名称">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">所属公司</label>
+                                <input type="text" id="inbound-company" class="w-full px-3 py-2 border border-gray-300 rounded-lg" placeholder="请输入公司名称">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">入库数量</label>
+                                <input type="number" id="inbound-quantity" class="w-full px-3 py-2 border border-gray-300 rounded-lg" placeholder="请输入数量" min="1">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">入库日期</label>
+                                <input type="date" id="inbound-date" class="w-full px-3 py-2 border border-gray-300 rounded-lg" value="">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">备注</label>
+                                <input type="text" id="inbound-note" class="w-full px-3 py-2 border border-gray-300 rounded-lg" placeholder="选填">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- QR Code 生成 -->
+                    <div class="mb-6">
+                        <h3 class="font-semibold mb-3 flex items-center">
+                            <i class="fa-solid fa-qrcode text-orange-600 mr-2"></i> QR Code 生成
+                        </h3>
+                        <div class="flex flex-col md:flex-row gap-6 items-center">
+                            <div id="qrcode-container" class="border rounded-lg p-4 bg-white min-w-[200px] min-h-[200px] flex items-center justify-center">
+                                <p class="text-gray-500">点击生成QR Code</p>
+                            </div>
+                            <div class="flex flex-col gap-3">
+                                <button id="generate-qrcode" class="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition flex items-center gap-1">
+                                    <i class="fa-solid fa-qrcode"></i> 生成QR Code
+                                </button>
+                                <button id="print-qrcode" class="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-800 transition flex items-center gap-1">
+                                    <i class="fa-solid fa-print"></i> 打印QR Code标签
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 提交按钮 -->
+                    <div class="flex justify-end">
+                        <button id="save-inbound" class="px-6 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 transition flex items-center gap-1">
+                            <i class="fa-solid fa-save"></i> 保存入库信息
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 出库管理模块 -->
+            <div id="outbound-tab" class="tab-content hidden animate-slide-up">
+                <div class="bg-white rounded-xl shadow-custom p-4 md:p-6 mb-6">
+                    <h2 class="text-xl font-bold mb-4 flex items-center">
+                        <i class="fa-solid fa-arrow-up-wide-short text-blue-600 mr-2"></i> 出库管理
+                    </h2>
+                    
+                    <!-- 搜索区域 -->
+                    <div class="mb-6 border rounded-lg p-4">
+                        <h3 class="font-semibold mb-3 flex items-center">
+                            <i class="fa-solid fa-magnifying-glass text-blue-600 mr-2"></i> 产品搜索
+                        </h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">搜索类型</label>
+                                <select id="outbound-search-type" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                                    <option value="name">产品名称</option>
+                                    <option value="serial">流水号/QR Code</option>
+                                    <option value="company">公司名称</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">搜索关键词</label>
+                                <input type="text" id="outbound-search-keyword" class="w-full px-3 py-2 border border-gray-300 rounded-lg" placeholder="请输入搜索内容">
+                            </div>
+                            <div class="flex items-end">
+                                <button id="outbound-search" class="w-full px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center justify-center gap-1">
+                                    <i class="fa-solid fa-search"></i> 搜索
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 搜索结果 -->
+                    <div id="outbound-result" class="mb-6 hidden">
+                        <h3 class="font-semibold mb-3 flex items-center">
+                            <i class="fa-solid fa-list text-green-600 mr-2"></i> 产品信息
+                        </h3>
+                        <div class="border rounded-lg p-4 mb-4">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-3">
+                                <div>
+                                    <span class="text-sm text-gray-500">流水号：</span>
+                                    <span id="result-serial" class="font-medium"></span>
+                                </div>
+                                <div>
+                                    <span class="text-sm text-gray-500">产品名称：</span>
+                                    <span id="result-name" class="font-medium"></span>
+                                </div>
+                                <div>
+                                    <span class="text-sm text-gray-500">所属公司：</span>
+                                    <span id="result-company" class="font-medium"></span>
+                                </div>
+                                <div>
+                                    <span class="text-sm text-gray-500">入库日期：</span>
+                                    <span id="result-date" class="font-medium"></span>
+                                </div>
+                                <div>
+                                    <span class="text-sm text-gray-500">当前库存：</span>
+                                    <span id="result-quantity" class="font-medium"></span>
+                                </div>
+                                <div>
+                                    <span class="text-sm text-gray-500">备注：</span>
+                                    <span id="result-note" class="font-medium"></span>
+                                </div>
+                            </div>
+                            <div id="low-stock-alert" class="bg-amber-50 border border-amber-200 text-amber-800 px-3 py-2 rounded-lg mb-3 hidden">
+                                <i class="fa-solid fa-triangle-exclamation mr-1"></i> 低库存警示：当前库存不足5件！
+                            </div>
+                        </div>
+
+                        <!-- 出库操作 -->
+                        <div class="border rounded-lg p-4">
+                            <h3 class="font-semibold mb-3 flex items-center">
+                                <i class="fa-solid fa-box-open text-red-600 mr-2"></i> 出库操作
+                            </h3>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">出库数量</label>
+                                    <input type="number" id="outbound-quantity" class="w-full px-3 py-2 border border-gray-300 rounded-lg" placeholder="请输入出库数量" min="1">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">出库日期</label>
+                                    <input type="date" id="outbound-date" class="w-full px-3 py-2 border border-gray-300 rounded-lg" value="">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">出库备注</label>
+                                    <input type="text" id="outbound-note" class="w-full px-3 py-2 border border-gray-300 rounded-lg" placeholder="选填">
+                                </div>
+                            </div>
+                            <div class="flex justify-end mt-4">
+                                <button id="confirm-outbound" class="px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition flex items-center gap-1">
+                                    <i class="fa-solid fa-warehouse"></i> 确认出库
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 无结果提示 -->
+                    <div id="outbound-no-result" class="mb-6 hidden text-center py-8 text-gray-500">
+                        <i class="fa-solid fa-box-open text-4xl mb-2"></i>
+                        <p>暂无匹配的产品信息</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 数据库管理模块 -->
+            <div id="database-tab" class="tab-content hidden animate-slide-up">
+                <div class="bg-white rounded-xl shadow-custom p-4 md:p-6 mb-6">
+                    <h2 class="text-xl font-bold mb-4 flex items-center">
+                        <i class="fa-solid fa-database text-blue-600 mr-2"></i> 数据库管理
+                    </h2>
+                    
+                    <!-- 高级搜索筛选 -->
+                    <div class="mb-6 border rounded-lg p-4">
+                        <h3 class="font-semibold mb-3 flex items-center">
+                            <i class="fa-solid fa-filter text-purple-600 mr-2"></i> 高级筛选
+                        </h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">产品名称</label>
+                                <input type="text" id="db-search-name" class="w-full px-3 py-2 border border-gray-300 rounded-lg" placeholder="模糊搜索">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">公司名称</label>
+                                <input type="text" id="db-search-company" class="w-full px-3 py-2 border border-gray-300 rounded-lg" placeholder="模糊搜索">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">开始日期</label>
+                                <input type="date" id="db-start-date" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">结束日期</label>
+                                <input type="date" id="db-end-date" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                            </div>
+                        </div>
+                        <div class="flex justify-end mt-4 gap-2">
+                            <button id="db-reset" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition flex items-center gap-1">
+                                <i class="fa-solid fa-refresh"></i> 重置筛选
+                            </button>
+                            <button id="db-search" class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition flex items-center gap-1">
+                                <i class="fa-solid fa-search"></i> 高级搜索
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 操作按钮 -->
+                    <div class="mb-6 flex flex-wrap gap-2 no-print">
+                        <button id="db-print" class="px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-800 transition flex items-center gap-1">
+                            <i class="fa-solid fa-print"></i> 打印库存清单
+                        </button>
+                        <button id="db-export" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition flex items-center gap-1">
+                            <i class="fa-solid fa-file-export"></i> 导出CSV报表
+                        </button>
+                    </div>
+
+                    <!-- 库存列表 -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse">
+                            <thead>
+                                <tr class="bg-gray-100">
+                                    <th class="border px-4 py-2 text-left">流水号</th>
+                                    <th class="border px-4 py-2 text-left">产品名称</th>
+                                    <th class="border px-4 py-2 text-left">公司名称</th>
+                                    <th class="border px-4 py-2 text-left">库存数量</th>
+                                    <th class="border px-4 py-2 text-left">入库日期</th>
+                                    <th class="border px-4 py-2 text-left">备注</th>
+                                    <th class="border px-4 py-2 text-left no-print">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventory-table-body">
+                                <!-- 库存数据会动态加载 -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- 空数据提示 -->
+                    <div id="db-empty" class="text-center py-8 text-gray-500 hidden">
+                        <i class="fa-solid fa-database text-4xl mb-2"></i>
+                        <p>暂无库存数据</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- 底部信息 -->
+        <footer class="bg-white border-t mt-8 py-4 no-print">
+            <div class="container mx-auto px-4 text-center text-gray-500 text-sm">
+                <p>库存管理系统 © 2025 | 本地存储 · 无需服务器</p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- 打印专用区域 -->
+    <div id="print-area" class="hidden">
+        <div class="p-4">
+            <h1 class="text-2xl font-bold text-center mb-6">库存清单</h1>
+            <table class="w-full border-collapse">
+                <thead>
+                    <tr class="bg-gray-100">
+                        <th class="border px-4 py-2 text-left">流水号</th>
+                        <th class="border px-4 py-2 text-left">产品名称</th>
+                        <th class="border px-4 py-2 text-left">公司名称</th>
+                        <th class="border px-4 py-2 text-left">库存数量</th>
+                        <th class="border px-4 py-2 text-left">入库日期</th>
+                        <th class="border px-4 py-2 text-left">备注</th>
+                    </tr>
+                </thead>
+                <tbody id="print-table-body">
+                    <!-- 打印数据会动态加载 -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let inventoryData = JSON.parse(localStorage.getItem('inventory')) || [];
+        let cameraStream = null;
+        
+        // 初始化日期
+        document.addEventListener('DOMContentLoaded', () => {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('inbound-date').value = today;
+            document.getElementById('outbound-date').value = today;
+            
+            // 生成默认流水号
+            generateSerialNumber();
+            
+            // 导航标签切换
+            const navTabs = document.querySelectorAll('.nav-tab');
+            navTabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    // 移除所有激活状态
+                    navTabs.forEach(t => t.classList.remove('active'));
+                    document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+                    
+                    // 添加当前激活状态
+                    tab.classList.add('active');
+                    const tabId = tab.dataset.tab + '-tab';
+                    document.getElementById(tabId).classList.remove('hidden');
+                    
+                    // 如果是数据库标签，刷新列表
+                    if (tabId === 'database-tab') {
+                        renderInventoryTable(inventoryData);
+                    }
+                });
+            });
+            
+            // 登录功能
+            document.getElementById('login-btn').addEventListener('click', login);
+            document.getElementById('logout-btn').addEventListener('click', logout);
+            
+            // 入库功能
+            document.getElementById('start-camera').addEventListener('click', startCamera);
+            document.getElementById('stop-camera').addEventListener('click', stopCamera);
+            document.getElementById('capture-photo').addEventListener('click', capturePhoto);
+            document.getElementById('generate-qrcode').addEventListener('click', generateQRCode);
+            document.getElementById('print-qrcode').addEventListener('click', printQRCode);
+            document.getElementById('save-inbound').addEventListener('click', saveInbound);
+            
+            // 出库功能
+            document.getElementById('outbound-search').addEventListener('click', searchOutbound);
+            document.getElementById('confirm-outbound').addEventListener('click', confirmOutbound);
+            
+            // 数据库功能
+            document.getElementById('db-search').addEventListener('click', searchDatabase);
+            document.getElementById('db-reset').addEventListener('click', resetDatabaseFilter);
+            document.getElementById('db-print').addEventListener('click', printInventory);
+            document.getElementById('db-export').addEventListener('click', exportCSV);
+        });
+        
+        // 登录验证
+        function login() {
+            const password = document.getElementById('login-password').value;
+            const errorMsg = document.getElementById('login-error');
+            
+            if (password === '123456') {
+                document.getElementById('login-page').classList.add('hidden');
+                document.getElementById('main-system').classList.remove('hidden');
+                errorMsg.classList.add('hidden');
+            } else {
+                errorMsg.classList.remove('hidden');
+                setTimeout(() => errorMsg.classList.add('hidden'), 3000);
+            }
+        }
+        
+        // 退出登录
+        function logout() {
+            document.getElementById('main-system').classList.add('hidden');
+            document.getElementById('login-page').classList.remove('hidden');
+            document.getElementById('login-password').value = '';
+        }
+        
+        // 生成流水号 (格式：YYYYMMDD + 6位随机数)
+        function generateSerialNumber() {
+            const date = new Date();
+            const dateStr = date.getFullYear().toString() + 
+                           (date.getMonth() + 1).toString().padStart(2, '0') + 
+                           date.getDate().toString().padStart(2, '0');
+            const random = Math.floor(Math.random() * 900000 + 100000).toString();
+            const serial = dateStr + random;
+            
+            document.getElementById('inbound-serial').value = serial;
+            return serial;
+        }
+        
+        // 开启相机
+        async function startCamera() {
+            try {
+                const constraints = {
+                    video: { facingMode: 'environment' } // 优先使用后置摄像头
+                };
+                
+                cameraStream = await navigator.mediaDevices.getUserMedia(constraints);
+                const preview = document.getElementById('camera-preview');
+                preview.srcObject = cameraStream;
+                preview.classList.remove('hidden');
+                document.getElementById('camera-placeholder').classList.add('hidden');
+                
+                // 启用按钮
+                document.getElementById('capture-photo').disabled = false;
+                document.getElementById('stop-camera').disabled = false;
+                document.getElementById('start-camera').disabled = true;
+            } catch (error) {
+                alert('无法访问相机：' + error.message);
+            }
+        }
+        
+        // 关闭相机
+        function stopCamera() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+                cameraStream = null;
+                
+                const preview = document.getElementById('camera-preview');
+                preview.srcObject = null;
+                preview.classList.add('hidden');
+                document.getElementById('camera-placeholder').classList.remove('hidden');
+                
+                // 禁用按钮
+                document.getElementById('capture-photo').disabled = true;
+                document.getElementById('stop-camera').disabled = true;
+                document.getElementById('start-camera').disabled = false;
+            }
+        }
+        
+        // 拍照
+        function capturePhoto() {
+            const canvas = document.getElementById('camera-canvas');
+            const video = document.getElementById('camera-preview');
+            const photoPreview = document.getElementById('photo-preview');
+            
+            // 设置canvas尺寸
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            
+            // 绘制图片
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            // 显示预览
+            const photoData = canvas.toDataURL('image/jpeg');
+            photoPreview.innerHTML = `<img src="${photoData}" class="w-full h-full object-cover" alt="拍照预览">`;
+        }
+        
+        // 生成QR Code
+        function generateQRCode() {
+            const serial = document.getElementById('inbound-serial').value;
+            const container = document.getElementById('qrcode-container');
+            
+            if (!serial) {
+                alert('请先生成流水号');
+                return;
+            }
+            
+            QRCode.toCanvas(container, serial, {
+                width: 200,
+                margin: 1,
+                color: {
+                    dark: '#000000',
+                    light: '#ffffff'
+                }
+            }, (error) => {
+                if (error) {
+                    console.error(error);
+                    alert('生成QR Code失败');
+                }
+            });
+        }
+        
+        // 打印QR Code标签
+        function printQRCode() {
+            const qrcodeContainer = document.getElementById('qrcode-container');
+            const serial = document.getElementById('inbound-serial').value;
+            
+            if (!qrcodeContainer.querySelector('canvas')) {
+                alert('请先生成QR Code');
+                return;
+            }
+            
+            // 创建打印窗口
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(`
+                <html>
+                    <head>
+                        <title>打印QR Code标签</title>
+                        <style>
+                            body { text-align: center; padding: 20px; }
+                            .qrcode { margin: 0 auto; }
+                            .serial { margin-top: 10px; font-size: 16px; font-weight: bold; }
+                        </style>
+                    </head>
+                    <body>
+                        <div class="qrcode">${qrcodeContainer.innerHTML}</div>
+                        <div class="serial">${serial}</div>
+                    </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.print();
+        }
+        
+        // 保存入库信息
+        function saveInbound() {
+            const serial = document.getElementById('inbound-serial').value;
+            const name = document.getElementById('inbound-name').value.trim();
+            const company = document.getElementById('inbound-company').value.trim();
+            const quantity = parseInt(document.getElementById('inbound-quantity').value);
+            const date = document.getElementById('inbound-date').value;
+            const note = document.getElementById('inbound-note').value.trim();
+            
+            // 验证
+            if (!name || !company || isNaN(quantity) || quantity <= 0 || !date) {
+                alert('请填写完整的产品信息');
+                return;
+            }
+            
+            // 检查是否已存在相同流水号
+            const existingIndex = inventoryData.findIndex(item => item.serial === serial);
+            if (existingIndex >= 0) {
+                // 更新库存
+                inventoryData[existingIndex].quantity += quantity;
+            } else {
+                // 新增入库
+                inventoryData.push({
+                    serial,
+                    name,
+                    company,
+                    quantity,
+                    date,
+                    note
+                });
+            }
+            
+            // 保存到本地存储
+            localStorage.setItem('inventory', JSON.stringify(inventoryData));
+            
+            // 重置表单
+            document.getElementById('inbound-name').value = '';
+            document.getElementById('inbound-company').value = '';
+            document.getElementById('inbound-quantity').value = '';
+            document.getElementById('inbound-note').value = '';
+            document.getElementById('photo-preview').innerHTML = '<p class="text-gray-500">拍照后预览区域</p>';
+            document.getElementById('qrcode-container').innerHTML = '<p class="text-gray-500">点击生成QR Code</p>';
+            
+            // 生成新的流水号
+            generateSerialNumber();
+            
+            alert('入库信息保存成功！');
+        }
+        
+        // 出库搜索
+        function searchOutbound() {
+            const searchType = document.getElementById('outbound-search-type').value;
+            const keyword = document.getElementById('outbound-search-keyword').value.trim().toLowerCase();
+            
+            if (!keyword) {
+                alert('请输入搜索关键词');
+                return;
+            }
+            
+            // 搜索匹配项
+            const result = inventoryData.find(item => {
+                if (searchType === 'name') return item.name.toLowerCase().includes(keyword);
+                if (searchType === 'serial') return item.serial.includes(keyword);
+                if (searchType === 'company') return item.company.toLowerCase().includes(keyword);
+                return false;
+            });
+            
+            const resultArea = document.getElementById('outbound-result');
+            const noResultArea = document.getElementById('outbound-no-result');
+            
+            if (result) {
+                // 显示结果
+                resultArea.classList.remove('hidden');
+                noResultArea.classList.add('hidden');
+                
+                // 填充数据
+                document.getElementById('result-serial').textContent = result.serial;
+                document.getElementById('result-name').textContent = result.name;
+                document.getElementById('result-company').textContent = result.company;
+                document.getElementById('result-date').textContent = result.date;
+                document.getElementById('result-quantity').textContent = result.quantity;
+                document.getElementById('result-note').textContent = result.note || '无';
+                
+                // 低库存警示
+                const lowStockAlert = document.getElementById('low-stock-alert');
+                if (result.quantity < 5) {
+                    lowStockAlert.classList.remove('hidden');
+                } else {
+                    lowStockAlert.classList.add('hidden');
+                }
+                
+                // 存储当前选中的流水号
+                resultArea.dataset.serial = result.serial;
+            } else {
+                // 无结果
+                resultArea.classList.add('hidden');
+                noResultArea.classList.remove('hidden');
+            }
+        }
+        
+        // 确认出库
+        function confirmOutbound() {
+            const serial = document.getElementById('outbound-result').dataset.serial;
+            const outboundQuantity = parseInt(document.getElementById('outbound-quantity').value);
+            
+            if (!serial || isNaN(outboundQuantity) || outboundQuantity <= 0) {
+                alert('请输入有效的出库数量');
+                return;
+            }
+            
+            // 查找产品
+            const index = inventoryData.findIndex(item => item.serial === serial);
+            if (index < 0) {
+                alert('产品不存在');
+                return;
+            }
+            
+            const product = inventoryData[index];
+            if (outboundQuantity > product.quantity) {
+                alert('出库数量不能大于当前库存');
+                return;
+            }
+            
+            // 更新库存
+            product.quantity -= outboundQuantity;
+            
+            // 如果库存为0，可选择删除（这里保留记录）
+            if (product.quantity === 0) {
+                if (!confirm('库存将变为0，是否保留记录？')) {
+                    inventoryData.splice(index, 1);
+                }
+            }
+            
+            // 保存数据
+            localStorage.setItem('inventory', JSON.stringify(inventoryData));
+            
+            // 重置表单
+            document.getElementById('outbound-search-keyword').value = '';
+            document.getElementById('outbound-quantity').value = '';
+            document.getElementById('outbound-note').value = '';
+            document.getElementById('outbound-result').classList.add('hidden');
+            
+            alert('出库操作成功！');
+        }
+        
+        // 数据库高级搜索
+        function searchDatabase() {
+            const name = document.getElementById('db-search-name').value.trim().toLowerCase();
+            const company = document.getElementById('db-search-company').value.trim().toLowerCase();
+            const startDate = document.getElementById('db-start-date').value;
+            const endDate = document.getElementById('db-end-date').value;
+            
+            // 筛选数据
+            let filteredData = inventoryData.filter(item => {
+                // 名称筛选
+                if (name && !item.name.toLowerCase().includes(name)) return false;
+                
+                // 公司筛选
+                if (company && !item.company.toLowerCase().includes(company)) return false;
+                
+                // 日期筛选
+                if (startDate && item.date < startDate) return false;
+                if (endDate && item.date > endDate) return false;
+                
+                return true;
+            });
+            
+            // 渲染表格
+            renderInventoryTable(filteredData);
+        }
+        
+        // 重置数据库筛选
+        function resetDatabaseFilter() {
+            document.getElementById('db-search-name').value = '';
+            document.getElementById('db-search-company').value = '';
+            document.getElementById('db-start-date').value = '';
+            document.getElementById('db-end-date').value = '';
+            
+            // 渲染全部数据
+            renderInventoryTable(inventoryData);
+        }
+        
+        // 渲染库存表格
+        function renderInventoryTable(data) {
+            const tableBody = document.getElementById('inventory-table-body');
+            const emptyMsg = document.getElementById('db-empty');
+            
+            if (data.length === 0) {
+                tableBody.innerHTML = '';
+                emptyMsg.classList.remove('hidden');
+                return;
+            }
+            
+            emptyMsg.classList.add('hidden');
+            tableBody.innerHTML = '';
+            
+            data.forEach(item => {
+                const row = document.createElement('tr');
+                row.className = item.quantity < 5 ? 'bg-amber-50' : '';
+                
+                row.innerHTML = `
+                    <td class="border px-4 py-2">${item.serial}</td>
+                    <td class="border px-4 py-2">${item.name}</td>
+                    <td class="border px-4 py-2">${item.company}</td>
+                    <td class="border px-4 py-2 ${item.quantity < 5 ? 'text-red-600 font-bold' : ''}">${item.quantity}</td>
+                    <td class="border px-4 py-2">${item.date}</td>
+                    <td class="border px-4 py-2">${item.note || '无'}</td>
+                    <td class="border px-4 py-2 no-print">
+                        <button class="px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600 transition text-sm delete-btn" data-serial="${item.serial}">
+                            <i class="fa-solid fa-trash"></i> 删除
+                        </button>
+                    </td>
+                `;
+                
+                tableBody.appendChild(row);
+            });
+            
+            // 添加删除事件
+            document.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const serial = btn.dataset.serial;
+                    if (confirm('确定要删除这条记录吗？')) {
+                        inventoryData = inventoryData.filter(item => item.serial !== serial);
+                        localStorage.setItem('inventory', JSON.stringify(inventoryData));
+                        renderInventoryTable(inventoryData);
+                    }
+                });
+            });
+        }
+        
+        // 打印库存清单
+        function printInventory() {
+            const printTableBody = document.getElementById('print-table-body');
+            printTableBody.innerHTML = '';
+            
+            // 填充打印数据
+            inventoryData.forEach(item => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="border px-4 py-2">${item.serial}</td>
+                    <td class="border px-4 py-2">${item.name}</td>
+                    <td class="border px-4 py-2">${item.company}</td>
+                    <td class="border px-4 py-2">${item.quantity}</td>
+                    <td class="border px-4 py-2">${item.date}</td>
+                    <td class="border px-4 py-2">${item.note || '无'}</td>
+                `;
+                printTableBody.appendChild(row);
+            });
+            
+            // 调用打印功能
+            const printArea = document.getElementById('print-area');
+            printArea.classList.remove('hidden');
+            window.print();
+            printArea.classList.add('hidden');
+        }
+        
+        // 导出CSV报表
+        function exportCSV() {
+            if (inventoryData.length === 0) {
+                alert('暂无数据可导出');
+                return;
+            }
+            
+            // 构建CSV内容
+            let csvContent = '流水号,产品名称,公司名称,库存数量,入库日期,备注\n';
+            
+            inventoryData.forEach(item => {
+                const note = item.note ? item.note.replace(/,/g, '，') : '无';
+                csvContent += `${item.serial},${item.name},${item.company},${item.quantity},${item.date},${note}\n`;
+            });
+            
+            // 创建下载链接
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `库存报表_${new Date().toISOString().split('T')[0]}.csv`);
+            link.style.display = 'none';
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+</body>
+</html>
